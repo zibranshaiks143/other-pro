@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Image Gallery Preview</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
+
+        :root {
+            --primary: #6366f1;
+            --primary-glow: rgba(99, 102, 241, 0.5);
+            --bg: #0f172a;
+            --surface: rgba(30, 41, 59, 0.7);
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            background-color: var(--bg);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Ambient Background Blur */
+        .ambient-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .blob {
+            position: absolute;
+            width: 400px;
+            height: 400px;
+            background: var(--primary-glow);
+            filter: blur(100px);
+            border-radius: 50%;
+            animation: move 20s infinite alternate;
+        }
+
+        @keyframes move {
+            from {
+                transform: translate(-50%, -50%);
+            }
+
+            to {
+                transform: translate(150%, 150%);
+            }
+        }
+
+        .phone-frame {
+            width: 360px;
+            height: 720px;
+            background: var(--surface);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 40px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .header {
+            padding: 24px;
+            background: var(--glass);
+            border-bottom: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            padding: 12px;
+            height: calc(100% - 80px);
+            overflow-y: auto;
+            scrollbar-width: none;
+        }
+
+        .grid-container::-webkit-scrollbar {
+            display: none;
+        }
+
+        .image-card {
+            position: relative;
+            aspect-ratio: 1;
+            border-radius: 12px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid var(--border);
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+        }
+
+        .image-card:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+            border-color: var(--primary);
+        }
+
+        .image-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.6s ease;
+        }
+
+        .image-card:hover img {
+            transform: scale(1.1);
+        }
+
+        .full-screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(20px);
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .full-screen-overlay.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .overlay-header {
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .back-btn {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .back-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .enlarged-img-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .enlarged-img {
+            max-width: 100%;
+            max-height: 80%;
+            border-radius: 20px;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+            transform: scale(0.8);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .full-screen-overlay.active .enlarged-img {
+            transform: scale(1);
+        }
+
+        .toast {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: rgba(99, 102, 241, 0.9);
+            color: white;
+            padding: 10px 24px;
+            border-radius: 50px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            opacity: 0;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            z-index: 200;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="ambient-bg">
+        <div class="blob"></div>
+    </div>
+
+    <div class="phone-frame">
+        <div class="header">
+            <h1>Curated Moments</h1>
+        </div>
+
+        <div class="grid-container" id="grid">
+            <div class="image-card" onclick="openImage('Nature Peaks', 'https://picsum.photos/id/10/800/800')">
+                <img src="https://picsum.photos/id/10/400/400" alt="Mountain">
+            </div>
+            <div class="image-card" onclick="openImage('Ocean Breeze', 'https://picsum.photos/id/11/800/800')">
+                <img src="https://picsum.photos/id/11/400/400" alt="Beach">
+            </div>
+            <div class="image-card" onclick="openImage('City Lights', 'https://picsum.photos/id/12/800/800')">
+                <img src="https://picsum.photos/id/12/400/400" alt="City">
+            </div>
+            <div class="image-card" onclick="openImage('Forest Path', 'https://picsum.photos/id/13/800/800')">
+                <img src="https://picsum.photos/id/13/400/400" alt="Forest">
+            </div>
+            <div class="image-card" onclick="openImage('Desert Golden', 'https://picsum.photos/id/14/800/800')">
+                <img src="https://picsum.photos/id/14/400/400" alt="Desert">
+            </div>
+            <div class="image-card" onclick="openImage('Winter Silence', 'https://picsum.photos/id/15/800/800')">
+                <img src="https://picsum.photos/id/15/400/400" alt="Snow">
+            </div>
+            <div class="image-card" onclick="openImage('Autumn Gold', 'https://picsum.photos/id/16/800/800')">
+                <img src="https://picsum.photos/id/16/400/400" alt="Autumn">
+            </div>
+            <div class="image-card" onclick="openImage('Stellar Vista', 'https://picsum.photos/id/17/800/800')">
+                <img src="https://picsum.photos/id/17/400/400" alt="Stars">
+            </div>
+            <div class="image-card" onclick="openImage('Urban Sunset', 'https://picsum.photos/id/18/800/800')">
+                <img src="https://picsum.photos/id/18/400/400" alt="Architecture">
+            </div>
+        </div>
+    </div>
+
+    <div class="full-screen-overlay" id="overlay">
+        <div class="overlay-header">
+            <div class="back-btn" onclick="closeImage()">←</div>
+            <div id="imgTitle" style="font-weight: 600;">Image Detail</div>
+            <div style="width: 40px;"></div> <!-- Spacer -->
+        </div>
+        <div class="enlarged-img-container">
+            <img id="mainImg" class="enlarged-img" src="" alt="Enlarged">
+        </div>
+    </div>
+
+    <div class="toast" id="toast">Selected: Nature Peaks</div>
+    </div>
+
+    <script>
+        function openImage(title, src) {
+            const toast = document.getElementById('toast');
+            toast.innerText = 'Viewing: ' + title;
+            toast.classList.add('show');
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+                const overlay = document.getElementById('overlay');
+                const mainImg = document.getElementById('mainImg');
+                const imgTitle = document.getElementById('imgTitle');
+
+                mainImg.src = src;
+                imgTitle.innerText = title;
+                overlay.style.display = 'flex';
+                setTimeout(() => overlay.classList.add('active'), 10);
+            }, 500);
+        }
+
+        function closeImage() {
+            const overlay = document.getElementById('overlay');
+            overlay.classList.remove('active');
+            setTimeout(() => overlay.style.display = 'none', 400);
+        }
+    </script>
+</body>
+
+</html>
